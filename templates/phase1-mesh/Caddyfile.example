@@ -1,0 +1,27 @@
+{
+    auto_https off
+}
+
+# Portal root (bind to mesh + WG IPs only)
+http://mymesh.arpa:80 {
+    bind 10.88.0.1 10.88.2.1
+    reverse_proxy 127.0.0.1:3002
+}
+
+# Sub-Store Admin UI (internal only)
+http://sub.ecs.mymesh.arpa:80 {
+    bind 10.88.0.1 10.88.2.1
+    reverse_proxy 127.0.0.1:13001
+}
+
+# Example remote service on Mac workstation over EasyTier Mesh
+http://console.mac.mymesh.arpa:80 {
+    bind 10.88.0.1 10.88.2.1
+    reverse_proxy 10.88.0.2:8080
+}
+
+# Example NAS Web UI over EasyTier Mesh
+http://ui.nas.mymesh.arpa:80 {
+    bind 10.88.0.1 10.88.2.1
+    reverse_proxy 10.88.0.10:5000
+}

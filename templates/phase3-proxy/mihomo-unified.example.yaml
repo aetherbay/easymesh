@@ -1,0 +1,86 @@
+# Unified Mihomo (Clash Meta) Template
+# Combines internal EasyMesh DNS/routing + domestic direct + Daily/AI proxy split.
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+ipv6: false
+
+dns:
+  enable: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - "*.lan"
+    - "*.local"
+    - "+.mymesh.arpa"
+  nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  nameserver-policy:
+    "+.mymesh.arpa": "10.88.0.1:53"
+
+proxy-providers:
+  all-nodes:
+    type: http
+    url: "http://sub.ecs.mymesh.arpa/download/collection/all?target=ClashMeta"
+    interval: 3600
+    path: ./providers/all-nodes.yaml
+    health-check:
+      enable: true
+      interval: 600
+      url: http://www.gstatic.com/generate_204
+
+proxy-groups:
+  - name: Daily
+    type: select
+    proxies:
+      - Auto-Fast
+      - DIRECT
+    use:
+      - all-nodes
+
+  - name: AI-Route
+    type: select
+    proxies:
+      - Auto-AI
+      - Daily
+    use:
+      - all-nodes
+
+  - name: Auto-Fast
+    type: url-test
+    use:
+      - all-nodes
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+
+  - name: Auto-AI
+    type: url-test
+    use:
+      - all-nodes
+    filter: "(?i)(JP|US|SG|AI|家宽|硅谷|东京)"
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 80
+
+rules:
+  # 1. Internal Mesh & WireGuard always DIRECT (never sent to proxy providers!)
+  - DOMAIN-SUFFIX,mymesh.arpa,DIRECT
+  - IP-CIDR,10.88.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+
+  # 2. AI Services -> AI-Route
+  - DOMAIN-SUFFIX,openai.com,AI-Route
+  - DOMAIN-SUFFIX,chatgpt.com,AI-Route
+  - DOMAIN-SUFFIX,anthropic.com,AI-Route
+  - DOMAIN-SUFFIX,claude.ai,AI-Route
+  - DOMAIN-SUFFIX,gemini.google.com,AI-Route
+  - DOMAIN-SUFFIX,googleapis.com,AI-Route
+  - DOMAIN-SUFFIX,clients6.google.com,AI-Route
+
+  # 3. Domestic Direct & Global Fallback
+  - GEOIP,CN,DIRECT
+  - MATCH,Daily

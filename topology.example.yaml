@@ -1,0 +1,80 @@
+# EasyMesh Topology Manifest (Single Source of Truth)
+# Copy this file to `topology.yaml` (gitignored!) and fill in your own values,
+# or ask your AI coding assistant to interview you and generate it.
+
+project:
+  name: mymesh
+  intranet_domain: mymesh.arpa   # RFC 8375 style local-only suffix (e.g. aether.arpa / home.arpa)
+  timezone: Asia/Shanghai
+
+cloud_relay:
+  name: ecs
+  public_ip: "203.0.113.10"      # Replace with your VPS / ECS public IP
+  ssh_alias: my-cloud            # Local ~/.ssh/config alias
+  mesh_ip: "10.88.0.1"           # EasyTier IP for the cloud relay
+  wg_gateway_ip: "10.88.2.1"     # WireGuard gateway IP for mobile clients
+  wg_listen_port: 51820
+
+mesh:
+  subnet: "10.88.0.0/24"
+  network_name: "${EASYTIER_NETWORK_NAME}"
+  network_secret: "${EASYTIER_NETWORK_SECRET}"
+  devices:
+    - name: mac
+      role: workstation
+      mesh_ip: "10.88.0.2"
+      os: macos
+    - name: win
+      role: workstation
+      mesh_ip: "10.88.0.3"
+      os: windows
+    - name: nas
+      role: storage
+      mesh_ip: "10.88.0.10"
+      os: linux
+
+mobile_wireguard:
+  subnet: "10.88.2.0/24"
+  peers:
+    - name: iphone
+      ip: "10.88.2.2"
+    - name: android
+      ip: "10.88.2.3"
+
+# Internal web apps exposed via Caddy on the cloud relay (accessible ONLY inside Mesh/WG)
+services:
+  - subdomain: "a"               # Accessible at http://a.mymesh.arpa (root portal optional)
+    host: ecs
+    upstream: "127.0.0.1:3002"
+    description: "Home Dashboard (e.g. Sun-Panel)"
+  - subdomain: "sub.ecs"         # http://sub.ecs.mymesh.arpa
+    host: ecs
+    upstream: "127.0.0.1:13001"
+    description: "Sub-Store Admin UI"
+  - subdomain: "console.mac"     # http://console.mac.mymesh.arpa
+    host: mac
+    upstream: "10.88.0.2:8080"
+    description: "Workstation Service Example"
+  - subdomain: "ui.nas"          # http://ui.nas.mymesh.arpa
+    host: nas
+    upstream: "10.88.0.10:5000"
+    description: "NAS Web UI"
+
+# Proxy aggregation via Sub-Store (URLs MUST stay in .env, never in Git!)
+proxy:
+  sub_store_port: 13001
+  sub_pull_port: 19787           # Dedicated read-only subscription pull port
+  subscriptions:
+    - id: sub-1
+      display_name: "ProviderA"
+      url_env: "SUB_1_URL"
+      ua: "clash.meta/Sub-Store"
+    - id: sub-2
+      display_name: "ProviderB"
+      url_env: "SUB_2_URL"
+      ua: "mihomo/2.0.0"         # Some providers require mihomo/2.0.0 UA
+  policy_groups:
+    - name: "Daily"              # Avoid 4-byte emoji in group names for Mihomo compatibility
+      type: select
+    - name: "AI-Route"
+      type: select

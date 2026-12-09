@@ -1,0 +1,20 @@
+# Secrets & local state — NEVER commit these!
+.env
+.env.*
+!.env.example
+topology.yaml
+*.key
+*.pem
+*.conf
+!*.example.conf
+private/
+secrets/
+data/
+*.db
+*.sqlite*
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
