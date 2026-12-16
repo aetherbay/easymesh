@@ -1,0 +1,38 @@
+name: easymesh-core
+
+services:
+  easytier:
+    image: easytier/easytier:v2.6.4
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    environment:
+      ET_NETWORK_NAME: "${ET_NETWORK_NAME:-easymesh}"
+      ET_NETWORK_SECRET: "${ET_NETWORK_SECRET:?Set a strong random ET_NETWORK_SECRET in .env}"
+    command:
+      - --hostname
+      - cloud-relay
+      - --ipv4
+      - 10.88.1.10/24
+      - --dev-name
+      - et-home
+      - --listeners
+      - tcp://0.0.0.0:11010
+      - udp://0.0.0.0:11010
+      - --mapped-listeners
+      - tcp://${RELAY_PUBLIC_IP:?Set RELAY_PUBLIC_IP in .env}:11010
+      - udp://${RELAY_PUBLIC_IP:?Set RELAY_PUBLIC_IP in .env}:11010
+      - --rpc-portal
+      - 127.0.0.1:15888
+      - --private-mode
+      - "true"
+      - --disable-ipv6
+      - "true"
+    ports:
+      - "11010:11010/tcp"
+      - "11010:11010/udp"
+    mem_limit: 256m

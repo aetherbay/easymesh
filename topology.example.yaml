@@ -1,80 +1,131 @@
-# EasyMesh Topology Manifest (Single Source of Truth)
-# Copy this file to `topology.yaml` (gitignored!) and fill in your own values,
-# or ask your AI coding assistant to interview you and generate it.
+# EasyMesh Modular Topology Manifest (Single Source of Truth)
+# Copy to `topology.yaml` (gitignored!) and fill ONLY the sections listed in `enabled_packages`.
+
+enabled_packages:
+  - proxy-hub          # [No VPS] Standalone multi-airport merge & AI routing
+  # - rustdesk-relay   # [VPS only] Standalone self-hosted RustDesk relay (-k _)
+  # - mesh-core        # [VPS] EasyTier cross-device P2P mesh
+  # - mobile-tunnel    # [VPS + mesh] Phone/tablet WireGuard + sing-box TCP fallback
+  # - private-https    # [mesh] Caddy private-bind + DNS-01 wildcard HTTPS
+  # - remote-dev       # [Workstation + mesh] T3 Code zero-conflict remote workspace
+  # - control-portal   # [Modular] Unified system control plane & 2FA portal
 
 project:
-  name: mymesh
-  intranet_domain: mymesh.arpa   # RFC 8375 style local-only suffix (e.g. aether.arpa / home.arpa)
+  name: my-aether
   timezone: Asia/Shanghai
 
-cloud_relay:
-  name: ecs
-  public_ip: "203.0.113.10"      # Replace with your VPS / ECS public IP
-  ssh_alias: my-cloud            # Local ~/.ssh/config alias
-  mesh_ip: "10.88.0.1"           # EasyTier IP for the cloud relay
-  wg_gateway_ip: "10.88.2.1"     # WireGuard gateway IP for mobile clients
-  wg_listen_port: 51820
-
-mesh:
-  subnet: "10.88.0.0/24"
-  network_name: "${EASYTIER_NETWORK_NAME}"
-  network_secret: "${EASYTIER_NETWORK_SECRET}"
-  devices:
-    - name: mac
-      role: workstation
-      mesh_ip: "10.88.0.2"
-      os: macos
-    - name: win
-      role: workstation
-      mesh_ip: "10.88.0.3"
-      os: windows
-    - name: nas
-      role: storage
-      mesh_ip: "10.88.0.10"
-      os: linux
-
-mobile_wireguard:
-  subnet: "10.88.2.0/24"
-  peers:
-    - name: iphone
-      ip: "10.88.2.2"
-    - name: android
-      ip: "10.88.2.3"
-
-# Internal web apps exposed via Caddy on the cloud relay (accessible ONLY inside Mesh/WG)
-services:
-  - subdomain: "a"               # Accessible at http://a.mymesh.arpa (root portal optional)
-    host: ecs
-    upstream: "127.0.0.1:3002"
-    description: "Home Dashboard (e.g. Sun-Panel)"
-  - subdomain: "sub.ecs"         # http://sub.ecs.mymesh.arpa
-    host: ecs
-    upstream: "127.0.0.1:13001"
-    description: "Sub-Store Admin UI"
-  - subdomain: "console.mac"     # http://console.mac.mymesh.arpa
-    host: mac
-    upstream: "10.88.0.2:8080"
-    description: "Workstation Service Example"
-  - subdomain: "ui.nas"          # http://ui.nas.mymesh.arpa
-    host: nas
-    upstream: "10.88.0.10:5000"
-    description: "NAS Web UI"
-
-# Proxy aggregation via Sub-Store (URLs MUST stay in .env, never in Git!)
-proxy:
+# ---------------------------------------------------------------------------
+# Package 01: proxy-hub (Standalone — NO VPS or mesh required)
+# ---------------------------------------------------------------------------
+proxy_hub:
+  host: "127.0.0.1"               # Local Mac/PC/NAS/VPS running Sub-Store
   sub_store_port: 13001
-  sub_pull_port: 19787           # Dedicated read-only subscription pull port
+  public_pull_port: 19787         # Optional read-only pull port if hosted on VPS
   subscriptions:
     - id: sub-1
       display_name: "ProviderA"
-      url_env: "SUB_1_URL"
+      url_env: "SUB_1_URL"        # Real URL lives in gitignored .env
       ua: "clash.meta/Sub-Store"
+      enabled: true
     - id: sub-2
       display_name: "ProviderB"
       url_env: "SUB_2_URL"
-      ua: "mihomo/2.0.0"         # Some providers require mihomo/2.0.0 UA
-  policy_groups:
-    - name: "Daily"              # Avoid 4-byte emoji in group names for Mihomo compatibility
-      type: select
-    - name: "AI-Route"
-      type: select
+      ua: "mihomo/2.0.0"
+      enabled: true
+  routing:
+    block_quic_udp_443: true
+    ai_exclude_regex: "(香港|HK|澳门|MO|中国|CN|剩余|到期|官网)"
+    ai_tier1_regex: "(家宽|住宅|Residential|ISP|IIJ|HiNet|AI专用)"
+    custom_rules:
+      - "DOMAIN-SUFFIX,openai.com,AI-Route"
+      - "DOMAIN-SUFFIX,chatgpt.com,AI-Route"
+      - "DOMAIN-SUFFIX,gemini.google.com,AI-Route"
+      - "DOMAIN-SUFFIX,aistudio.google.com,AI-Route"
+
+# ---------------------------------------------------------------------------
+# Package 02: rustdesk-relay (Standalone — requires public VPS, zero mesh deps)
+# ---------------------------------------------------------------------------
+rustdesk_relay:
+  public_host: "203.0.113.10"     # Public VPS IP or DNS A record (e.g. rd.example.com)
+  require_key: true               # Enforces -k _ on hbbs & hbbr
+
+# ---------------------------------------------------------------------------
+# Package 03: mesh-core (Requires public VPS)
+# ---------------------------------------------------------------------------
+mesh_core:
+  subnet: "10.88.1.0/24"
+  network_name_env: "ET_NETWORK_NAME"
+  network_secret_env: "ET_NETWORK_SECRET"
+  relay:
+    name: cloud-relay
+    public_ip: "203.0.113.10"
+    ssh_alias: my-cloud
+    mesh_ip: "10.88.1.10"
+    listen_port: 11010
+  devices:
+    - name: workstation-mac
+      mesh_ip: "10.88.1.2"
+      os: macos
+      publish_lan_cidr: "192.168.31.0/24"
+    - name: nas
+      mesh_ip: "10.88.1.1"
+      os: linux
+    - name: laptop-win
+      mesh_ip: "10.88.1.3"
+      os: windows
+
+# ---------------------------------------------------------------------------
+# Package 04: mobile-tunnel (Requires mesh-core; mandatory for mobile intranet)
+# ---------------------------------------------------------------------------
+mobile_tunnel:
+  wg_subnet: "10.88.2.0/24"
+  wg_gateway_ip: "10.88.2.1"
+  listen_port: 51820
+  enable_tcp_fallback: true
+  peers:
+    - name: iphone
+      ip: "10.88.2.2"
+      client: clash-mi
+    - name: tablet
+      ip: "10.88.2.3"
+      client: flclash
+
+# ---------------------------------------------------------------------------
+# Package 05: private-https (Requires mesh-core)
+# ---------------------------------------------------------------------------
+private_https:
+  mode: "wildcard-dns01"          # "wildcard-dns01" (real green-lock) or "local-arpa"
+  base_domain: "example.internal"
+  legacy_arpa: "mymesh.arpa"
+  bind_ip: "10.88.1.10"
+  services:
+    - host: "home.example.internal"
+      upstream: "127.0.0.1:3002"
+      desc: "Dashboard / Sun-Panel"
+    - host: "t3.mac.example.internal"
+      upstream: "10.88.1.2:3773"
+      streaming: true
+      desc: "T3 Code Remote AI Workstation"
+    - host: "ui.nas.example.internal"
+      upstream: "10.88.1.1:5000"
+      desc: "NAS Web UI"
+
+# ---------------------------------------------------------------------------
+# Package 06: remote-dev (Requires always-on workstation + mesh-core; mobile adds mobile-tunnel)
+# ---------------------------------------------------------------------------
+remote_dev:
+  workstation_name: workstation-mac
+  workstation_os: macos           # macos (launchd) or linux (systemd)
+  workstation_mesh_ip: "10.88.1.2"
+  t3_code_port: 3773              # Zero-conflict socat bridge to 127.0.0.1:3773
+  code_server_port: 18080         # Optional browser VS Code
+  new_api_port: 18095             # Optional LLM API gateway
+
+# ---------------------------------------------------------------------------
+# Package 07: control-portal (Attaches to proxy-hub and/or mesh-core)
+# ---------------------------------------------------------------------------
+control_portal:
+  listen_port: 9788
+  auth_mode: "passphrase+email-otp"
+  mail_from: "portal@example.com"
+  mail_to_env: "PORTAL_MAIL_TO"

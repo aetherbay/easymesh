@@ -1,0 +1,57 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+(wildcard_tls) {
+	tls /certs/domain.fullchain.pem /certs/domain.key.pem
+}
+
+# Health probe for mobile Clash fallback checks (private mesh IP only)
+http://10.88.1.10:80 {
+	bind 10.88.1.10
+	handle /healthz {
+		respond 204
+	}
+	handle {
+		redir https://home.example.com{uri} 302
+	}
+}
+
+# Auto-upgrade internal HTTP -> HTTPS
+http://*.example.com:80, http://*.mac.example.com:80, http://*.nas.example.com:80 {
+	bind 10.88.1.10
+	redir https://{host}{uri} 302
+}
+
+# Internal Dashboard (strictly bound to private mesh IP)
+https://home.example.com:443 {
+	bind 10.88.1.10
+	import wildcard_tls
+	reverse_proxy 127.0.0.1:3002
+}
+
+# Example Backend with strict same_origin WebSocket check (note: http://{host})
+https://console.mac.example.com:443 {
+	bind 10.88.1.10
+	import wildcard_tls
+	reverse_proxy 10.88.1.2:9786 {
+		header_up Origin http://{host}
+	}
+}
+
+# Example Streaming / SSE App (AI Gateway, Remote IDE)
+https://api.mac.example.com:443 {
+	bind 10.88.1.10
+	import wildcard_tls
+	reverse_proxy 10.88.1.2:18095 {
+		flush_interval -1
+	}
+}
+
+# Example NAS Web UI
+https://ui.nas.example.com:443 {
+	bind 10.88.1.10
+	import wildcard_tls
+	reverse_proxy 10.88.1.1:5000
+}

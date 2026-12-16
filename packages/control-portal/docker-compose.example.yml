@@ -1,0 +1,12 @@
+# Optional: Lightweight browser homepage (Sun-Panel) alongside Control Portal
+services:
+  sun-panel:
+    image: hslr/sun-panel:latest
+    network_mode: "service:easytier"
+    environment:
+      SUN_PANEL_ADMIN_USERNAME: "${SUN_PANEL_ADMIN_USERNAME:-admin@example.com}"
+      SUN_PANEL_ADMIN_PASSWORD: "${SUN_PANEL_ADMIN_PASSWORD:?Set strong password in .env}"
+    volumes:
+      - ./sun-panel:/app/conf
+    restart: unless-stopped
+    mem_limit: 128m

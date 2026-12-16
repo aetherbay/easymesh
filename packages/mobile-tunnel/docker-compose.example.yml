@@ -1,0 +1,21 @@
+# Merge into your relay compose stack (shares network_mode with `easytier`)
+services:
+  wireguard:
+    image: lscr.io/linuxserver/wireguard:latest
+    network_mode: "service:easytier"
+    cap_add: [NET_ADMIN]
+    environment:
+      LOG_CONFS: "false"
+    volumes:
+      - ./wireguard:/config
+    restart: unless-stopped
+    mem_limit: 96m
+
+  sing-box:
+    image: ghcr.io/sagernet/sing-box:v1.11.13
+    network_mode: "service:easytier"
+    command: ["run", "-c", "/etc/sing-box/config.json"]
+    volumes:
+      - ./singbox-fallback.json:/etc/sing-box/config.json:ro
+    restart: unless-stopped
+    mem_limit: 96m

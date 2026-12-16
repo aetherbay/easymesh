@@ -1,97 +1,86 @@
-# EasyMesh
+# EasyMesh · Modular Personal Network, Remote Dev & AI Proxy Blueprint
 
-> **AI-Native Blueprint for Private Mesh Networking + Mobile WireGuard + Sub-Store & Mihomo Unified Proxy Routing.**
+> **Pick only the bricks you need — 7 decoupled, AI-native packages covering Proxy Aggregation, Self-Hosted RustDesk, EasyTier Mesh, Mobile Single-Tunnel WireGuard, Private Wildcard HTTPS, Remote T3 Code Workstations, and a Unified Control Portal.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8.svg)](LICENSE)
-[![Docs & Blog](https://img.shields.io/badge/Blog-aetherbay.github.io-818cf8.svg)](https://aetherbay.github.io)
+[![Docs & Blog](https://img.shields.io/badge/Docs-aetherbay.github.io-818cf8.svg)](https://aetherbay.github.io/easymesh/)
 
-**EasyMesh** is a battle-tested, 100% sanitized reference blueprint for building a seamless personal network where:
+Not everyone wants a full homelab stack on day one. Some users only want to **merge 2–4 proxy subscriptions and let AI rewrite their Clash/Mihomo routing rules** (zero VPS needed); others want a **private RustDesk relay**, **encrypted P2P networking**, or **remote mobile/tablet access to T3 Code running on their home Mac**.
 
-1. **All your computers & NAS** form a zero-config encrypted mesh via **EasyTier** (`10.88.0.0/24`) with clean internal domains (`*.mymesh.arpa`) served through **CoreDNS + Caddy** — zero public ports exposed for internal apps.
-2. **All your phones & tablets** connect effortlessly via lightweight **WireGuard** (`10.88.2.0/24`) on your cloud relay, bridging straight into the EasyTier mesh without draining battery.
-3. **All your proxy subscriptions** are aggregated centrally by **Sub-Store** on the cloud relay and delivered as a single unified **Mihomo (Clash Meta)** profile across macOS, Windows, iOS, and Android — routing internal `*.mymesh.arpa` traffic directly into your mesh, domestic traffic direct, and overseas / AI traffic to dedicated policy groups.
-4. **Built for Human + AI collaboration**: Hand this repository to your AI coding assistant (Claude Code, Codex, Cursor, Antigravity, etc.) with `AI_GUIDE.md` or install `SKILL.md`, and let your AI interview you, generate `topology.yaml`, deploy phase by phase, and run the built-in verification scripts.
+EasyMesh v2 decouples the entire stack into **7 independent packages** under [`packages/`](packages/), each with its own `README.md`, `SKILL.md`, sanitized templates, and `verify.sh`.
 
 ---
 
-## Architecture Overview
+## 7 Packages & Hardware Preconditions Matrix
 
-```mermaid
-flowchart LR
-    subgraph Devices["Client Devices (Mihomo / FlClash / Shadowrocket)"]
-        Mac["Mac / Win<br/>EasyTier 10.88.0.x"]
-        Phone["iPhone / Android<br/>WireGuard 10.88.2.x"]
-    end
+| Package | Core Capability | Public Cloud VPS | Always-On PC / NAS | Dependencies |
+| :--- | :--- | :---: | :---: | :--- |
+| [`01 · proxy-hub`](packages/proxy-hub/) | Multi-airport merge, deduplication, AI residential node tiering, QUIC block, **AI-customizable Mihomo rules** | **Not required** (VPS optional for 5G pull) | Optional (local Mac/PC/NAS Docker works) | **None** (100% standalone) |
+| [`02 · rustdesk-relay`](packages/rustdesk-relay/) | Private `hbbs/hbbr` remote desktop relay with strict `-k _` key auth (~7 MiB RAM) | **Required** (any tiny VPS) | Only controlled host(s) | **None** (100% standalone) |
+| [`03 · mesh-core`](packages/mesh-core/) | EasyTier cross-NAT P2P mesh + home LAN subnet publishing | **Required** (relay/hole-punch) | Recommended (publishes LAN) | **None** (100% standalone) |
+| [`04 · mobile-tunnel`](packages/mobile-tunnel/) | Phone/tablet WireGuard + sing-box TCP fallback inside single Clash VPN slot | **Required** (same VPS as `mesh-core`) | Not required | `mesh-core` |
+| [`05 · private-https`](packages/private-https/) | Caddy private-bind + `acme.sh` DNS-01 wildcard green-lock HTTPS (zero public app ports) | Same VPS (or LAN host) | Not required | `mesh-core` (+ domain) |
+| [`06 · remote-dev`](packages/remote-dev/) | **T3 Code Remote AI Coding Workstation** (zero-conflict `socat` loopback bridge + streaming proxy + optional Code-Server/New API) | Mesh relay only | **Required** (workstation running T3 Code) | Desktop: `mesh-core`; **Phone/Tablet: `mesh-core` + `mobile-tunnel`** (recommend `private-https`) |
+| [`07 · control-portal`](packages/control-portal/) | Unified control plane replacing raw EasyTier/Sub-Store UIs: probes, topology, QR distribution, airport CRUD, 2FA | Same VPS (or LAN host) | Not required | `proxy-hub` and/or `mesh-core` |
 
-    subgraph Cloud["Cloud Relay (VPS / ECS)"]
-        WG["WireGuard Gateway<br/>10.88.2.1"]
-        ET["EasyTier Node<br/>10.88.0.1"]
-        DNS["CoreDNS<br/>*.mymesh.arpa -> 10.88.0.1"]
-        Caddy["Caddy Reverse Proxy<br/>Internal HTTP Routing"]
-        SS["Sub-Store<br/>Subscription Aggregator"]
-    end
+---
 
-    subgraph Home["Home / Lab Services"]
-        NAS["NAS / Self-hosted Apps<br/>10.88.0.10"]
-    end
+## Desktop vs. Mobile Differences at a Glance
 
-    subgraph Internet["Public Internet"]
-        Direct["Direct (CN / LAN)"]
-        Airports["Proxy Providers<br/>Daily / AI-Route"]
-    end
+| Dimension | Desktop (Mac / Windows / Linux) | Mobile (iPhone / iPad / Android) |
+| :--- | :--- | :--- |
+| **Intranet Mesh** | Native **EasyTier** virtual NIC coexists cleanly with Clash/Mihomo (`P2P` direct) | iOS/Android allow **only 1 active VPN slot** → must embed WireGuard inside Clash/Mihomo via **`mobile-tunnel`** |
+| **DNS & Hosts** | Clash `hosts` + `fake-ip-filter` sends private domains straight to `10.88.1.10` | Relies on Clash `hosts` (**Clash Mi iOS**: disable DNS Override; **FLClash Android**: disable Bypass Private/LAN) |
+| **Remote T3 Code** | Needs only `mesh-core` (plus `private-https` for green lock) | Needs `mesh-core` + **`mobile-tunnel`**; **`private-https`** strongly recommended for mobile clipboard & PWA |
+| **RustDesk Rescue** | Controlled host + controller | Emergency out-of-band controller (works even if VPN/EasyTier/Clash breaks completely) |
 
-    Mac -- "EasyTier Mesh" --> ET
-    Phone -- "WireGuard UDP" --> WG --> ET
-    ET <--> DNS
-    ET <--> Caddy
-    Caddy --> SS
-    Caddy -- "Over Mesh" --> NAS
-    Devices -- "Internal *.mymesh.arpa" --> Caddy
-    Devices -- "Pull Unified Profile" --> SS
-    Devices -- "CN Traffic" --> Direct
-    Devices -- "Global / AI Traffic" --> Airports
+---
+
+## 6 Ready-to-Use Presets
+
+See [`presets/README.md`](presets/README.md) for wiring details:
+
+1. **Preset 1 · Zero-VPS Proxy Only** (`proxy-hub`): Merge subscriptions & let AI rewrite routing rules locally.
+2. **Preset 2 · Standalone Private Remote Desktop** (`rustdesk-relay`): 5-minute private unthrottled RustDesk relay on any cheap VPS.
+3. **Preset 3 · Pure Private Intranet** (`mesh-core` + `private-https`, optional `mobile-tunnel`): Green-lock HTTPS for home NAS/apps, zero proxy components.
+4. **Preset 4 · Remote AI Coding Workstation** (`mesh-core` + `remote-dev` + `private-https`; add `mobile-tunnel` for iPad/iPhone, optional `rustdesk-relay`): Drive T3 Code on your home Mac from anywhere.
+5. **Preset 5 · Unified All-Device Network** (`proxy-hub` + `mesh-core` + `mobile-tunnel` + `private-https`): Single Clash/Mihomo profile handles intranet + global/AI routing.
+6. **Preset 6 · Full Aether Infrastructure** (all 7 packages): Complete observability, Control Portal with 2FA, remote dev, and out-of-band rescue.
+
+---
+
+## Quick Start with AI Coding Assistants
+
+Hand this repository to Claude Code, Codex, Gemini CLI, or Cursor and specify your preset:
+
+```text
+Read SKILL.md in this repo. I only want Preset 1 (packages/proxy-hub, zero VPS):
+merge my 3 subscriptions, filter HK/info nodes for AI-Route, and customize my routing rules.
 ```
 
----
+```text
+Read SKILL.md in this repo. I want Preset 4 (Remote T3 Code on my home Mac from iPad & laptop):
+interview me for my VPS, Mac mesh IP, and mobile devices, generate topology.yaml, and deploy step by step.
+```
 
-## Why This Stack?
+## Repository Layout
 
-| Layer | Component | Why not alternatives? |
-| :--- | :--- | :--- |
-| **Desktop / NAS Mesh** | **EasyTier** | Fast Rust P2P + relay fallback, self-hosted coordination, zero third-party control-plane limits. |
-| **Mobile Access** | **WireGuard** | Native OS VPN performance, minimal battery drain on iOS/Android, bridges cleanly into EasyTier on the cloud relay. |
-| **Internal Naming** | **CoreDNS + Caddy** | Access everything via memorable `service.host.mymesh.arpa` URLs instead of memorizing IPs and ports, without opening app ports to the public internet. |
-| **Subscription Governance** | **Sub-Store** | Aggregates multiple proxy providers in one place, isolates private mesh profiles from shareable pure-proxy profiles via separate tokens. |
-| **Client Routing** | **Mihomo (Clash Meta)** | Single YAML profile handles intranet DNS/routing + domestic direct + Daily/AI proxy split across macOS, Windows, iOS, and Android. |
+```text
+easymesh/
+├── SKILL.md                  # Top-level AI Router Skill (loads only selected packages)
+├── AI_GUIDE.md               # Cross-package rules, desktop/mobile matrix & categorized gotchas
+├── topology.example.yaml     # Modular manifest (fill only enabled_packages)
+├── presets/                  # 6 presets & mesh-proxy bridge specification
+└── packages/
+    ├── proxy-hub/            # [No VPS] Sub-Store + Mihomo AI rule engine
+    ├── rustdesk-relay/       # [VPS only] Standalone RustDesk hbbs/hbbr relay (-k _)
+    ├── mesh-core/            # [VPS] EasyTier P2P mesh + home LAN subnet routing
+    ├── mobile-tunnel/        # [VPS + mesh] WireGuard + sing-box TCP fallback for phones/tablets
+    ├── private-https/        # [mesh] Caddy private-bind + acme.sh DNS-01 wildcard HTTPS
+    ├── remote-dev/           # [Workstation + mesh] T3 Code zero-conflict remote workspace
+    └── control-portal/       # [Modular] Unified system control plane & 2FA portal
+```
 
----
+## License
 
-## 4-Phase Progressive Roadmap
-
-Deploy one phase at a time and run its verification script before moving on:
-
-| Phase | Goal | Templates | Verification |
-| :--- | :--- | :--- | :--- |
-| **Phase 1** | EasyTier Mesh + CoreDNS + Caddy internal domains | `templates/phase1-mesh/` | `verify/verify-phase1-mesh.sh` |
-| **Phase 2** | Cloud WireGuard gateway + Mobile peer onboarding | `templates/phase2-wireguard/` | `verify/verify-phase2-wg.sh` |
-| **Phase 3** | Sub-Store aggregation + Unified Mihomo profiles | `templates/phase3-proxy/` | `verify/verify-phase3-proxy.sh` |
-| **Phase 4** | *(Optional)* Dashboard portal (Sun-Panel) & observability | `templates/phase4-portal/` | Visual check on portal URL |
-
----
-
-## Quickstart with Your AI Assistant
-
-1. **Clone this repository** into a local workspace.
-2. **Tell your AI assistant**:
-   > "Read `AI_GUIDE.md` and `topology.example.yaml` in this repo. Interview me about my cloud server, devices, internal apps, and proxy setup, generate a gitignored `topology.yaml` and `.env`, and walk me through deploying Phase 1 to Phase 3 with verification at each step."
-3. Or install [`SKILL.md`](SKILL.md) into your agent's skills directory to trigger the workflow directly.
-
-Read the full narrative guide & deep-dive articles on **[AetherBay Blog](https://aetherbay.github.io)**.
-
----
-
-## Security & Privacy Rules
-
-- **Never commit** `topology.yaml`, `.env`, WireGuard private keys (`*.conf`), or raw proxy subscription URLs.
-- Keep your personal deployment repo **Private** and enable GitHub Secret Scanning + Push Protection.
-- Use separate read-only pull tokens if you ever share pure proxy subscriptions with friends so internal domains/routes never leak.
+MIT — 100% sanitized reference blueprints; never commit `.env`, `topology.yaml`, private keys, or subscription URLs.

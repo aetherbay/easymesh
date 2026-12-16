@@ -1,69 +1,54 @@
-# EasyMesh AI Execution Guide
+# AI Collaboration Protocol, Platform Rules & Categorized Gotchas
 
-This document is written specifically for AI coding assistants (Claude Code, Codex, Cursor, Antigravity, etc.) helping a user deploy their own EasyMesh stack.
+This document defines safety rules, hardware/platform boundaries, and battle-tested gotchas that any AI assistant MUST enforce when deploying EasyMesh packages.
 
-## Execution Workflow
+## 1. Golden Rules for AI Agents
 
-Follow these steps strictly in order. **Never skip verification between phases.**
-
-### Step 0 — Discovery & Topology Interview
-Before writing any config or running remote commands, ask the user for:
-1. **Cloud Relay**: VPS/ECS public IP, SSH alias/user, OS (Ubuntu/Debian recommended), Docker availability.
-2. **Intranet Domain**: Preferred local suffix (recommend `*.home.arpa` or `*.<brand>.arpa` per RFC 8375).
-3. **Devices**: Hostnames and OS of computers/NAS for EasyTier (`10.88.0.x`), and mobile devices for WireGuard (`10.88.2.x`).
-4. **Internal Services**: Which local web services they want behind Caddy (`service.host.<domain>`).
-5. **Proxy Providers** *(Phase 3)*: Number of subscriptions (collect URLs into `.env` ONLY — never echo full tokens in logs or commit them).
-
-Generate a gitignored `topology.yaml` (based on `topology.example.yaml`) and `.env` (based on `templates/phase3-proxy/.env.example`).
-
----
-
-### Phase 1 — EasyTier Mesh + CoreDNS + Caddy
-1. Deploy EasyTier on the cloud relay (`10.88.0.1`) and at least one workstation (`10.88.0.2`) using `templates/phase1-mesh/docker-compose.example.yml`.
-2. Deploy CoreDNS (`templates/phase1-mesh/Corefile.example`) bound to `10.88.0.1:53` (and `10.88.2.1:53` after Phase 2) so `*.<intranet_domain>` resolves to `10.88.0.1`.
-3. Deploy Caddy (`templates/phase1-mesh/Caddyfile.example`) bound ONLY to mesh/WG interfaces (NOT public `0.0.0.0:80` unless intentionally authenticated).
-4. **Verify**: Run `verify/verify-phase1-mesh.sh` to confirm peer ping, DNS resolution, and Caddy HTTP 200.
+1. **Respect Hardware & Package Boundaries**:
+   - Check whether the user has a **public VPS** and/or an **always-on workstation**.
+   - Only deploy packages explicitly enabled in `topology.yaml -> enabled_packages`.
+   - Never install EasyTier, WireGuard, or RustDesk for a user who only requested `proxy-hub`.
+2. **Distinguish Desktop vs. Mobile Requirements**:
+   - Desktops run native EasyTier alongside Clash/Mihomo (`route-exclude-address` excludes mesh CIDRs).
+   - Mobile devices (iOS/Android) have **only 1 VPN slot** — they require `mobile-tunnel` (WireGuard + TCP fallback inside Clash) to access intranet services or remote T3 Code, and must **NOT** exclude private mesh CIDRs from TUN.
+3. **Zero Secrets in Git**: Keep subscription URLs, WireGuard/EasyTier/RustDesk private keys, API tokens, and mail credentials strictly in gitignored `.env` files (`chmod 600`).
+4. **Validate Before Reload & Verify Every Package**:
+   - Run `mihomo -t -f <config>` before applying proxy configs; validate Caddy before reload; never restart `easytier` remotely without an out-of-band SSH or RustDesk path.
+   - Always run `packages/<pkg>/verify.sh` and report pass/fail output.
 
 ---
 
-### Phase 2 — WireGuard Mobile Gateway
-1. Generate server and peer keypairs on the cloud relay (`wg genkey | tee private | wg pubkey > public`). Store keys with `chmod 600`.
-2. Enable IPv4 forwarding (`net.ipv4.ip_forward=1`) and configure NAT/masquerade between `wg0` (`10.88.2.0/24`) and EasyTier (`10.88.0.0/24`) as shown in `templates/phase2-wireguard/wg0-server.example.conf`.
-3. Open UDP `51820` on the cloud firewall.
-4. Generate mobile `.conf` + QR code (`qrencode -t ansiutf8 < mobile.conf`) with `AllowedIPs = 10.88.0.0/16` (split-tunnel! Do NOT hijack `0.0.0.0/0` so mobile internet stays fast and compatible with proxy apps).
-5. **Verify**: Run `verify/verify-phase2-wg.sh` and confirm handshake + `http://<service>.<domain>` loads on mobile over 5G.
+## 2. Hard-Won Gotchas (By Package)
 
----
+### `01 · proxy-hub`
+- **Airport User-Agent traps**: Some providers return empty/HTML for default `curl` or `Sub-Store` UAs. Try `clash.meta/Sub-Store` first; fall back to `mihomo/2.0.0`.
+- **Avoid 4-byte Emojis in policy group names**: Keep group names plain text (Chinese/ASCII) to avoid serializer issues on older Mihomo/FLClash builds.
+- **QUIC (UDP/443) stalls on residential proxies**: Adding `AND,((NETWORK,UDP),(DST-PORT,443)),REJECT` forces HTTP/2 over TCP and eliminates AI streaming freezes.
+- **Dual-Token share isolation**: Give friends a separate `SUB_SHARE_TOKEN` restricted in Caddy strictly to `/file/share-airports`, isolated from personal `SUB_PULL_TOKEN`.
 
-### Phase 3 — Sub-Store + Unified Mihomo Profiles
-1. Deploy Sub-Store via `templates/phase3-proxy/sub-store-compose.example.yml`.
-   - Bind container port to `0.0.0.0:3001` internally, published ONLY to `127.0.0.1:13001` on the host.
-   - Expose the admin UI ONLY via Caddy on the internal mesh domain (`sub.ecs.<domain>`).
-   - Optionally expose a dedicated read-only subscription pull port (`:19787`) protected by two distinct tokens:
-     - `SUB_PULL_TOKEN`: Full personal profile (includes intranet DNS & routes).
-     - `SUB_SHARE_TOKEN`: Locked strictly to a pure-airport collection with zero internal routes.
-2. Generate unified Mihomo configs (`templates/phase3-proxy/mihomo-unified.example.yaml`) with:
-   - `nameserver-policy` pointing `+.mymesh.arpa` to `10.88.0.1:53`
-   - `DIRECT` rules for `DOMAIN-SUFFIX,mymesh.arpa` and `IP-CIDR,10.88.0.0/16,no-resolve`
-   - Clean policy groups (`Daily` vs `AI-Route`)
-3. Always validate with `mihomo -t -f <candidate.yaml>` before hot-reloading, and keep an automatic rollback backup.
-4. **Verify**: Run `verify/verify-phase3-proxy.sh`.
+### `02 · rustdesk-relay`
+- **Always enforce `-k _`**: Running `hbbs`/`hbbr` without `-k _` allows anyone on the internet to abuse your VPS bandwidth as a free relay.
+- **Keep completely independent of EasyTier/WireGuard**: Bind to the host network directly so RustDesk remains your out-of-band rescue path even if your VPN/mesh is down.
 
----
+### `03 · mesh-core`
+- **Never lock yourself out**: Keep public SSH (and `rustdesk-relay`) outside EasyTier.
+- **Linux `ip_forward`**: Subnet routing and WireGuard bridging require `net.ipv4.ip_forward = 1`.
 
-## Hard-Won Gotchas (MANDATORY RULES)
+### `04 · mobile-tunnel`
+- **Disable "Bypass Private/LAN" in mobile Clash clients**: Both FLClash and Clash Mi default to bypassing `10.0.0.0/8` and `192.168.0.0/16` in TUN mode, breaking intranet access.
+- **Clash Mi (iOS) DNS Override**: If Clash Mi's app-level DNS override is turned on, it can ignore profile `hosts` and `use-hosts: true`. Keep DNS override off (or explicitly enable `use-hosts`).
+- **Carrier UDP throttling**: Pair `sing-box` Shadowsocks TCP on `51820/TCP` (strictly restricted to mesh CIDRs) alongside WireGuard UDP inside a Mihomo `fallback` group.
 
-Every item below was hit in real production deployments. Follow them strictly:
+### `05 · private-https`
+- **Strict private bind**: Always `bind <mesh_ip>` in Caddy so internal services stay physically unreachable from the public internet.
+- **Mainland China Cloud ICP Boundary**: On mainland China VPS/ECS (Aliyun/Tencent), ANY public HTTP/HTTPS traffic carrying an unfiled domain `Host` or TLS `SNI` (even on non-standard ports like `:19787`) gets TCP-reset by the datacenter ICP firewall. Intranet traffic inside EasyTier/WireGuard tunnels is unaffected; for public subscription pulls before ICP approval, use bare IP or an overseas VPS.
+- **Reverse-Proxy `Origin` Mismatch on WebSockets**: Backends serving plain HTTP behind an HTTPS Caddy proxy see `scheme=http`. If the backend enforces strict `same_origin` on WebSockets/POST (`403` / WS `4401`), pass `header_up Origin http://{host}` in Caddy.
 
-1. **Mobile `fake-ip-filter` Trap**:
-   - On iOS/Android proxy clients running alongside WireGuard or Fake-IP DNS, **do NOT blindly put `+.mymesh.arpa` in `fake-ip-filter` if the mobile client does not route raw UDP/53 directly to `10.88.0.1`** — test both DNS resolution and HTTP reachability on real mobile 5G before finalizing! Conversely, on desktop Mihomo with EasyTier active, `nameserver-policy: {"+.mymesh.arpa": "10.88.0.1:53"}` + `fake-ip-filter` works cleanly.
-2. **Sub-Store Provider User-Agent (`422 NO_COMPATIBLE_NODES`)**:
-   - Some proxy providers return empty or incompatible formats for default Sub-Store UA. Explicitly set `ua: "mihomo/2.0.0"` on those subscriptions in Sub-Store.
-3. **Avoid 4-Byte Emojis in Mihomo Policy Group Names**:
-   - Certain Mihomo API endpoints / broker layers return HTTP `400` when URL-encoding or JSON-parsing 4-byte emoji characters in proxy group names. Use clean ASCII or CJK names (e.g. `Daily`, `AI-Route`, `日常上网`, `AI 专线`).
-4. **Caddy Reverse Proxy 403 on Origin/CSRF Checks**:
-   - Some internal web apps reject requests when `Host`/`Origin`/`Referer` differ from `localhost`. In Caddy, explicitly rewrite `header_up Host`, `header_up Origin`, and `header_up Referer` when proxying such apps.
-5. **Container Loopback Binding**:
-   - Inside Docker, services must listen on `0.0.0.0:<port>` (not `127.0.0.1:<port>`) so Docker port publishing `127.0.0.1:13001:3001` works on the host.
-6. **Zero Secrets in Git**:
-   - Never print full API keys, WireGuard private keys, or subscription URLs with tokens to chat logs or commit them to Git. Always mask secrets when verifying.
+### `06 · remote-dev`
+- **Never bind `socat` to `0.0.0.0`**: Bind strictly to `bind=<workstation_mesh_ip>` (e.g., `10.88.1.2:3773`) so T3 Code is reachable only over the encrypted mesh and never exposed to untrusted café/office LANs.
+- **Streaming requires `flush_interval -1`**: Always set `flush_interval -1` in Caddy's `reverse_proxy` block for T3 Code and New API so SSE/WebSocket token streaming never buffers or drops.
+- **Why HTTPS matters on mobile**: Mobile Safari/Chrome blocks `navigator.clipboard` and PWA features on plain HTTP — pair `remote-dev` with `private-https` for smooth mobile coding.
+
+### `07 · control-portal`
+- **Anti-bombing 2FA order**: Verify the master passphrase (with per-IP throttling) **before** calling any email API to send an OTP, plus enforce a 60s cooldown and hourly cap.
+- **Zero external CDNs**: Keep QR generation (SVG) and SPA assets 100% self-hosted under a strict CSP.

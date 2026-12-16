@@ -1,0 +1,26 @@
+# Append inside your private-https Caddyfile (strictly bound to mesh IP 10.88.1.10)
+
+https://t3.mac.example.com:443 {
+	bind 10.88.1.10
+	import wildcard_tls
+	reverse_proxy 10.88.1.2:3773 {
+		# Mandatory for real-time AI streaming (SSE / WebSocket)
+		flush_interval -1
+	}
+}
+
+# Optional: browser VS Code on the same workstation
+https://code.mac.example.com:443 {
+	bind 10.88.1.10
+	import wildcard_tls
+	reverse_proxy 10.88.1.2:18080
+}
+
+# Optional: New API LLM gateway on the same workstation
+https://api.mac.example.com:443 {
+	bind 10.88.1.10
+	import wildcard_tls
+	reverse_proxy 10.88.1.2:18095 {
+		flush_interval -1
+	}
+}

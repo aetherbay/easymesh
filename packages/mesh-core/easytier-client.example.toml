@@ -1,0 +1,24 @@
+# Copy to easytier.toml (gitignored!) and replace placeholders
+instance_name = "easymesh"
+hostname = "workstation-mac"
+ipv4 = "10.88.1.2/24"
+dhcp = false
+listeners = ["tcp://0.0.0.0:11010", "udp://0.0.0.0:11010"]
+
+[network_identity]
+network_name = "easymesh"
+network_secret = "REPLACE_WITH_ET_NETWORK_SECRET"
+
+[[peer]]
+uri = "tcp://203.0.113.10:11010"
+
+[[peer]]
+uri = "udp://203.0.113.10:11010"
+
+# Optional: Publish your home LAN subnet from one always-on node
+# [[proxy_network]]
+# cidr = "192.168.31.0/24"
+
+[flags]
+private_mode = true
+disable_ipv6 = true

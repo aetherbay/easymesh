@@ -1,0 +1,30 @@
+name: easymesh-rustdesk
+
+x-log: &log
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  hbbs:
+    image: rustdesk/rustdesk-server:1.1.16
+    command: ["hbbs", "-r", "${RELAY_PUBLIC_HOST:?Set RELAY_PUBLIC_HOST in .env}:21117", "-k", "_"]
+    network_mode: host
+    volumes:
+      - ./rustdesk-data:/root
+    restart: unless-stopped
+    mem_limit: 96m
+    logging: *log
+
+  hbbr:
+    image: rustdesk/rustdesk-server:1.1.16
+    command: ["hbbr", "-k", "_"]
+    network_mode: host
+    volumes:
+      - ./rustdesk-data:/root
+    depends_on:
+      - hbbs
+    restart: unless-stopped
+    mem_limit: 96m
+    logging: *log

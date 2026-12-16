@@ -1,0 +1,26 @@
+{
+  "log": { "level": "info", "timestamp": true },
+  "inbounds": [
+    {
+      "type": "shadowsocks",
+      "tag": "ss-mesh-tcp",
+      "listen": "0.0.0.0",
+      "listen_port": 51820,
+      "network": "tcp",
+      "method": "2022-blake3-aes-128-gcm",
+      "password": "REPLACE_WITH_BASE64_16BYTE_KEY"
+    }
+  ],
+  "outbounds": [
+    { "type": "direct", "tag": "mesh-direct", "bind_interface": "et-home" },
+    { "type": "direct", "tag": "local-panel" }
+  ],
+  "route": {
+    "rules": [
+      { "ip_cidr": ["10.88.1.10/32"], "port": [80, 443], "outbound": "local-panel" },
+      { "ip_cidr": ["10.88.1.0/24", "192.168.31.0/24"], "outbound": "mesh-direct" },
+      { "inbound": ["ss-mesh-tcp"], "action": "reject" }
+    ],
+    "final": "mesh-direct"
+  }
+}

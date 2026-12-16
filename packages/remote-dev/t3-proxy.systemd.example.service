@@ -1,0 +1,13 @@
+[Unit]
+Description=EasyMesh T3 Code Private Mesh Forwarder (Zero-Conflict Loopback Bridge)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/socat TCP-LISTEN:3773,bind=10.88.1.2,fork,reuseaddr TCP:127.0.0.1:3773
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
