@@ -1,5 +1,12 @@
 # AI Collaboration Protocol, Platform Rules & Categorized Gotchas
 
+## Placement first
+
+Start with README.md and choose solo, lan, overlay, public-home or hybrid from examples/. Record only selected services in private/site.json and run python3 plan.py private/site.json. The planner makes no network changes. For static navigation alone, generate --home private/index.html and stop. For LAN or managed overlay access, verify the actual service from an authorized client and deny an unauthorized client. Do not install a public gateway or require a VPS for these paths. Check reachability per protocol and IP family before assigning a self-hosted public role. Keep management private. For migrations, back up, test a separate endpoint, switch once, and document rollback.
+
+The remaining package-specific rules apply only to the original self-hosted recipes. VPS means a suitable reachable host. Mobile single-tunnel requirements apply to combined proxy and private access in those recipes.
+
+
 This document defines safety rules, hardware/platform boundaries, and battle-tested gotchas that any AI assistant MUST enforce when deploying EasyMesh packages.
 
 ## 1. Golden Rules for AI Agents

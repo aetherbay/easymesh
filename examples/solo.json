@@ -1,0 +1,13 @@
+{
+  "nodes": {
+    "homebox": []
+  },
+  "services": {
+    "home": "homebox",
+    "airport": "homebox"
+  },
+  "links": {
+    "EasyMesh": "https://aetherbay.github.io/easymesh/",
+    "Project": "https://github.com/aetherbay/easymesh"
+  }
+}

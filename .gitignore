@@ -22,3 +22,6 @@ Thumbs.db
 # Python bytecode
 __pycache__/
 *.pyc
+
+/home.html
+/private-preview/

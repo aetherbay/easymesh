@@ -1,0 +1,28 @@
+{
+  "nodes": {
+    "homebox": [
+      "always",
+      "compute",
+      "storage",
+      "docker",
+      "reachable",
+      "https"
+    ]
+  },
+  "services": {
+    "home": "homebox",
+    "airport": "homebox",
+    "remote": "homebox",
+    "storage": "homebox",
+    "gateway": "homebox",
+    "mesh": "homebox",
+    "mobile": "homebox",
+    "relay": "homebox",
+    "public-pull": "homebox"
+  },
+  "links": {
+    "EasyMesh": "https://aetherbay.github.io/easymesh/",
+    "Project": "https://github.com/aetherbay/easymesh",
+    "Home server": "http://192.168.50.20:8080"
+  }
+}
